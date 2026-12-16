@@ -1,7 +1,7 @@
 name: Build Windows EXE
 
 on:
-  workflow_dispatch: # Jalankan manual lewat tombol di tab Actions
+  workflow_dispatch:
 
 jobs:
   build:
@@ -21,12 +21,33 @@ jobs:
           python -m pip install --upgrade pip
           pip install pywebview pyinstaller
 
-      - name: Build file .exe
+      - name: Build aplikasi dengan ikon (mode folder untuk installer)
         run: |
-          pyinstaller --onefile --noconsole --add-data "www;www" --name "MathMaster_6_SD" main.py
+          pyinstaller --onedir --noconsole --icon=icon.ico --add-data "www;www" --name "MathMaster_6_SD" main.py
 
-      - name: Upload hasil .exe
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") -and -not (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build Installer Setup (.exe)
+        shell: pwsh
+        run: |
+          $iscc = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+          if (-not $iscc) {
+            $iscc = (Get-Command iscc -ErrorAction Stop).Source
+          }
+
+          & $iscc installer.iss
+
+      - name: Upload hasil Installer (.exe)
         uses: actions/upload-artifact@v4
         with:
-          name: MathMaster_6_SD_Windows
-          path: dist/MathMaster_6_SD.exe
+          name: MathMaster_6_SD_Setup_Windows
+          path: installer_output/MathMaster_6_SD_Setup.exe
